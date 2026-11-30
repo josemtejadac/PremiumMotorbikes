@@ -3735,8 +3735,41 @@ async function loadImg(url){
     return await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res(null);fr.readAsDataURL(b);});
   }catch(e){ return null; }
 }
-async function generarPDF(s){
+/* ---------- PDFs seguros ----------
+   Las fuentes de jsPDF (helvetica) solo traen los caracteres latinos (WinAnsi): tildes, ñ, °, ·, ×, —, •, €, comillas…
+   Cualquier otro (emojis 📅🏍️✅, flechas, ✓, ★…) sale como basura tipo "Ø=ÜÅ". Por eso TODO texto que entra
+   a un PDF pasa por pdfTxt(): normaliza, cambia lo que tiene equivalente y quita el resto. */
+const PDF_WINANSI_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+function pdfTxt(v){
+  if (v==null) return '';
+  let s = String(v).normalize('NFC')
+    .replace(/[‐‑‒⁃−]/g,'-')
+    .replace(/[←⇐⬅]/g,'<-').replace(/[→⇒➜➡]/g,'->')
+    .replace(/№/g,'N°').replace(/[′]/g,"'").replace(/[″]/g,'"')
+    .replace(/\r\n?/g,'\n').replace(/\t/g,' ')
+    .replace(/[\p{Zs}]/gu,' ');
+  let out='';
+  for (const ch of s){
+    const c=ch.codePointAt(0);
+    out += (c===10 || (c>=32 && c<127) || (c>=160 && c<=255) || PDF_WINANSI_EXTRA.includes(ch)) ? ch : '\u0000';
+  }
+  // quita lo no imprimible sin dejar espacios dobles donde estaba ("Hola 👋 Juan" → "Hola Juan")
+  return out.replace(/\u0000+/g,'\u0000').replace(/ \u0000 /g,' ').replace(/ \u0000(?=[)\].,;:!?»”'"]|$)/g,'').replace(/^\u0000 /,'').replace(/\u0000/g,'');
+}
+function nuevoPDF(){
   const { jsPDF }=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'});
+  const limpiar = t => Array.isArray(t) ? t.map(pdfTxt) : pdfTxt(t);
+  const _text=doc.text.bind(doc), _split=doc.splitTextToSize.bind(doc), _width=doc.getTextWidth.bind(doc);
+  doc.text = (t,...r)=>_text(limpiar(t),...r);
+  doc.splitTextToSize = (t,...r)=>_split(pdfTxt(t),...r);
+  doc.getTextWidth = (t,...r)=>_width(pdfTxt(t),...r);
+  return doc;
+}
+// envuelve un texto al ancho dado y devuelve sus líneas (para tablas con descripciones largas)
+function pdfFilas(doc, texto, ancho){ const l=doc.splitTextToSize(texto||'—', ancho); return l.length?l:['—']; }
+
+async function generarPDF(s){
+  const doc=nuevoPDF();
   const W=210, M=14, RX=W-M;
   const NEGRO=[13,15,19], VERDE=[179,252,6], VERDE_TXT=[77,124,15], GRIS_CLARO=[245,246,248];
   // encabezado
@@ -3767,11 +3800,12 @@ async function generarPDF(s){
   doc.setFontSize(10); doc.setTextColor(...NEGRO); doc.setFont('helvetica','bold');
   doc.text(s.folio,RX,y,{align:'right'}); y+=6;
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(90);
-  doc.text('Estado: '+estadoLabel(s.estado)+
+  const estLineas = doc.splitTextToSize('Estado: '+estadoLabel(s.estado)+
     ((s.estado==='en_pausa'&&s.estado_motivo)?(' ('+s.estado_motivo+')'):'')+
     '   |   Recibido: '+fmtFecha(s.fecha_recibido||s.created_at)+
-    (s.fecha_entregado?('   |   Entregado: '+fmtFecha(s.fecha_entregado)):''),M,y);
-  y+=8;
+    (s.fecha_entregado?('   |   Entregado: '+fmtFecha(s.fecha_entregado)):''), W-M*2).slice(0,3);
+  doc.text(estLineas,M,y);
+  y+=8+(estLineas.length-1)*4;
 
   // datos moto + cliente (dos columnas)
   const box=(x,w,titulo,rows)=>{
@@ -3780,7 +3814,7 @@ async function generarPDF(s){
     doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(...VERDE_TXT);
     doc.text(titulo,x+7,y+6);
     doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(40);
-    rows.forEach((r,i)=>doc.text(r,x+7,y+12+i*5));
+    rows.forEach((r,i)=>doc.text(doc.splitTextToSize(r,w-10)[0]||'',x+7,y+12+i*5));
   };
   const colW=(W-M*2-6)/2;
   box(M,colW,'MOTO',[
@@ -3799,14 +3833,15 @@ async function generarPDF(s){
   doc.text('DETALLE',M+3,y+5.5); doc.text('PRECIO',RX-3,y+5.5,{align:'right'}); y+=8;
   doc.setFont('helvetica','normal'); doc.setTextColor(30);
   (s.items||[]).forEach((it,i)=>{
-    if (y>250){ doc.addPage(); y=20; }
-    if (i%2) { doc.setFillColor(248,249,250); doc.rect(M,y,W-M*2,7,'F'); }
     const cant=Number(it.cantidad)||1;
     const idesc=Number(it.descuento)||0;
     const desc=(it.descripcion||'—')+(cant>1?`  (x${cant})`:'')+(idesc>0?`  -${idesc}%`:'');
-    const d=doc.splitTextToSize(desc,W-M*2-40);
-    doc.text(d[0],M+3,y+5);
-    doc.text(money(itemNeto(it)),RX-3,y+5,{align:'right'}); y+=7;
+    const d=pdfFilas(doc,desc,W-M*2-40);
+    const rowH=7+(d.length-1)*4;
+    if (y+rowH>262){ doc.addPage(); y=20; }
+    if (i%2) { doc.setFillColor(248,249,250); doc.rect(M,y,W-M*2,rowH,'F'); }
+    doc.text(d,M+3,y+5);
+    doc.text(money(itemNeto(it)),RX-3,y+5,{align:'right'}); y+=rowH;
   });
   // total
   doc.setDrawColor(210); doc.setLineWidth(0.2); doc.line(M,y,RX,y); y+=2;
@@ -5041,7 +5076,7 @@ function rangoProxMant(cc, categoria){
   return '5.000 – 6.000 km';
 }
 async function cotizaPDF(){
-  const { jsPDF }=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'});
+  const doc=nuevoPDF();
   const W=210, M=14, RX=W-M;
   const NEGRO=[13,15,19], VERDE=[179,252,6], VERDE_TXT=[77,124,15], GRIS_CLARO=[245,246,248];
   const pad2=n=>String(n).padStart(2,'0');
@@ -5100,7 +5135,7 @@ async function cotizaPDF(){
   doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(...VERDE_TXT);
   doc.text('MOTOCICLETA',tx,y+8);
   doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...NEGRO);
-  doc.text(`${marca} ${modelo}`.trim(),tx,y+15);
+  doc.text(doc.splitTextToSize(`${marca} ${modelo}`.trim(), RX-tx-4)[0]||'',tx,y+15);
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120);
   const sub=[cot.cc?cot.cc+' cc':'', CAT_LABEL[cot.categoria]||''].filter(Boolean).join('  ·  ');
   if (sub) doc.text(sub,tx,y+20.5);
@@ -5112,28 +5147,26 @@ async function cotizaPDF(){
   doc.text('DETALLE',M+3,y+5.5); doc.text('VALOR',RX-3,y+5.5,{align:'right'}); y+=8;
   doc.setFont('helvetica','normal'); doc.setTextColor(30);
   let i=0;
+  // fila de la tabla: la descripción se envuelve en varias líneas si es larga (nunca se monta sobre el valor)
+  const fila=(desc,valor)=>{
+    const d=pdfFilas(doc, desc, W-M*2-40);
+    const rowH=7+(d.length-1)*4;
+    if (y+rowH>262){ doc.addPage(); y=20; }
+    if (i%2){ doc.setFillColor(248,249,250); doc.rect(M,y,W-M*2,rowH,'F'); }
+    doc.text(d,M+3,y+5);
+    doc.text(valor,RX-3,y+5,{align:'right'}); y+=rowH; i++;
+  };
   if (cot.tipoServ==='servicio' && cot.servicio){
-    if (i%2){ doc.setFillColor(248,249,250); doc.rect(M,y,W-M*2,7,'F'); }
-    doc.text(cot.servicio.nombre,M+3,y+5);
-    doc.text(money(cot.servicio.precio),RX-3,y+5,{align:'right'}); y+=7; i++;
+    fila(cot.servicio.nombre, money(cot.servicio.precio));
   } else if (cot.plan){
     const pr=(CONFIG.precios[cot.categoria]||{})[cot.plan]||0;
-    if (i%2){ doc.setFillColor(248,249,250); doc.rect(M,y,W-M*2,7,'F'); }
-    doc.text(PLAN_META[cot.plan].nombre+' · '+(CAT_LABEL[cot.categoria]||''),M+3,y+5);
-    doc.text(money(pr),RX-3,y+5,{align:'right'}); y+=7; i++;
+    fila(PLAN_META[cot.plan].nombre+' · '+(CAT_LABEL[cot.categoria]||''), money(pr));
   }
   for (const [id,n] of Object.entries(cot.insumos)){
     const p=productos.find(x=>x.id===id); if(!p||n<1) continue;
-    if (i%2){ doc.setFillColor(248,249,250); doc.rect(M,y,W-M*2,7,'F'); }
-    doc.text(`${p.nombre} × ${n}`,M+3,y+5);
-    doc.text(money(precioFinal(p)*n),RX-3,y+5,{align:'right'}); y+=7; i++;
+    fila(`${p.nombre} × ${n}`, money(precioFinal(p)*n));
   }
-  (cot.extras||[]).forEach((e)=>{
-    if (i%2){ doc.setFillColor(248,249,250); doc.rect(M,y,W-M*2,7,'F'); }
-    const d=doc.splitTextToSize(e.desc||'—', W-M*2-40);
-    doc.text(d[0],M+3,y+5);
-    doc.text(money(e.monto),RX-3,y+5,{align:'right'}); y+=7; i++;
-  });
+  (cot.extras||[]).forEach(e=>fila(e.desc||'—', money(e.monto)));
   doc.setDrawColor(210); doc.setLineWidth(0.2); doc.line(M,y,RX,y); y+=2;
 
   /* ---------- total (dos tonos, ancho completo) ---------- */
@@ -5440,7 +5473,7 @@ $('#cAgendaNueva').onclick = ()=>{
 };
 
 async function construirCitaPDFDoc(c){
-  const { jsPDF }=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'});
+  const doc=nuevoPDF();
   const W=210, M=14, RX=W-M;
   const NEGRO=[13,15,19], VERDE=[179,252,6], VERDE_TXT=[77,124,15], GRIS_CLARO=[245,246,248];
   const logo=await loadImg('./logo.png');
@@ -5476,15 +5509,23 @@ async function construirCitaPDFDoc(c){
   doc.setFillColor(...GRIS_CLARO); doc.roundedRect(M,y,W-M*2,cardH,3,3,'F');
   doc.setFillColor(...VERDE); doc.roundedRect(M,y,cardH,cardH,3,3,'F');
   doc.setFillColor(...VERDE); doc.rect(M+cardH-3,y,3,cardH,'F');
-  doc.setFont('helvetica','bold'); doc.setFontSize(20); doc.setTextColor(...NEGRO);
-  doc.text('📅',M+cardH/2-4,y+cardH/2+4);
+  // ícono de calendario dibujado (los emojis no existen en las fuentes del PDF) con el día de la cita
+  {
+    const cx=M+cardH/2, cy=y+cardH/2+0.6, cw=13, ch=12.5, x0=cx-cw/2, y0=cy-ch/2;
+    doc.setFillColor(255,255,255); doc.roundedRect(x0,y0,cw,ch,1.4,1.4,'F');
+    doc.setFillColor(...NEGRO); doc.roundedRect(x0,y0,cw,3.6,1.4,1.4,'F'); doc.rect(x0,y0+2,cw,1.6,'F');
+    doc.setDrawColor(...NEGRO); doc.setLineWidth(0.7); doc.roundedRect(x0,y0,cw,ch,1.4,1.4,'S');
+    doc.setLineWidth(1.1); doc.line(cx-3.2,y0-1.6,cx-3.2,y0+1.2); doc.line(cx+3.2,y0-1.6,cx+3.2,y0+1.2);
+    const dia = /^\d{4}-\d{2}-(\d{2})/.test(c.fecha||'') ? c.fecha.slice(8,10) : '';
+    if (dia){ doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...NEGRO); doc.text(dia,cx,y0+ch-2.2,{align:'center'}); }
+  }
   const tx=M+cardH+6;
   doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(...VERDE_TXT);
   doc.text('FECHA Y HORA',tx,y+8);
   doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...NEGRO);
   doc.text(`${fechaBonita(c.fecha)} · ${c.hora} hrs`,tx,y+15);
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120);
-  doc.text(`${c.marca||''} ${c.modelo||''}`.trim()+(c.patente?'  ·  '+c.patente:''),tx,y+20.5);
+  doc.text(doc.splitTextToSize(`${c.marca||''} ${c.modelo||''}`.trim()+(c.patente?'  ·  '+c.patente:''), RX-tx-4)[0]||'',tx,y+20.5);
   y+=cardH+10;
 
   doc.setFillColor(...NEGRO); doc.rect(M,y,W-M*2,8,'F');
@@ -5492,15 +5533,20 @@ async function construirCitaPDFDoc(c){
   doc.text('DETALLE',M+3,y+5.5); doc.text('VALOR',RX-3,y+5.5,{align:'right'}); y+=8;
   const servicioTxt = c.tipoServ==='servicio' && c.servicio ? c.servicio.nombre : (PLAN_META[c.plan]||{}).nombre || '—';
   doc.setFont('helvetica','normal'); doc.setTextColor(30);
-  doc.text(servicioTxt,M+3,y+5); doc.text(money(c.total),RX-3,y+5,{align:'right'}); y+=7;
+  const servLineas = pdfFilas(doc, servicioTxt, W-M*2-45);
+  doc.text(servLineas,M+3,y+5);
+  doc.text(Number(c.total)>0 ? money(c.total) : 'Por confirmar',RX-3,y+5,{align:'right'});
+  y+=7+(servLineas.length-1)*4;
   doc.setDrawColor(210); doc.setLineWidth(0.2); doc.line(M,y,RX,y); y+=10;
 
   doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...VERDE_TXT);
   doc.text('DATOS DE CONTACTO',M,y); y+=6;
   doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(40);
-  [['Nombre',c.nombre],['RUT',c.rut],['Correo',c.correo],['Teléfono',c.telefono]].forEach(([l,v])=>{
+  // cuando el taller agenda sin correo se guarda uno de relleno (sin-correo-…): nunca se muestra al cliente
+  const correoReal = c.correo && !/^sin-correo-/i.test(c.correo) ? c.correo : '';
+  [['Nombre',c.nombre],['RUT',c.rut],['Correo',correoReal],['Teléfono',c.telefono]].forEach(([l,v])=>{
     if (!v) return;
-    doc.text(`${l}: ${v}`,M,y); y+=5.5;
+    doc.splitTextToSize(`${l}: ${v}`, W-M*2).slice(0,2).forEach(t=>{ doc.text(t,M,y); y+=5.5; });
   });
   y+=6;
 
