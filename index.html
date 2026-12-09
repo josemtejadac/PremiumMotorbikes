@@ -147,8 +147,8 @@
   #login p{color:rgba(255,255,255,.45);font-size:11px;letter-spacing:3.5px;text-transform:uppercase;margin:8px 0 20px}
   #login .err{margin-top:12px;color:#dc2626}
   @media(max-width:640px){
-    #login{padding:calc(40px + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);align-items:stretch;height:100dvh;height:100vh;overflow:hidden}
-    #login .card{max-width:100%;border-radius:0;padding:8px 16px 10px;height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;gap:4px;overflow:hidden}
+    #login{padding:calc(40px + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);align-items:stretch;height:100vh;height:100dvh;overflow:hidden}
+    #login .card{max-width:100%;border-radius:0;padding:8px 16px 10px;height:calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;gap:4px;overflow:hidden}
     #login img{height:64px;width:64px;margin-bottom:6px}
     #login h1{font-size:21px}
     #login p{margin:4px 0 8px;letter-spacing:1.5px}
@@ -174,6 +174,68 @@
   .lbtn-cotiza{border-color:var(--lima)!important;background:rgba(179,252,6,.08)!important}
   .lbtn-cotiza .lbt{color:var(--lima)}
   .lbtn-cotiza .lbt small{color:rgba(255,255,255,.5)}
+  /* botón flotante al sorteo */
+  .sorteo-fab{position:fixed;right:24px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:90;display:flex;align-items:center;gap:11px;
+    padding:8px 18px 8px 8px;border-radius:999px;background:linear-gradient(135deg,#d4ff4f,#b3fc06 55%,#8fce00);color:#0b0d10;text-decoration:none;
+    box-shadow:0 12px 32px rgba(0,0,0,.5);animation:sfPulso 2.4s ease-out infinite;transition:transform .15s}
+  .sorteo-fab:hover{transform:translateY(-3px) scale(1.02)}
+  .sorteo-fab:active{transform:scale(.97)}
+  .sorteo-fab:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .sorteo-fab .sf-ico{width:42px;height:42px;flex-shrink:0;border-radius:50%;background:#0b0d10;display:flex;align-items:center;justify-content:center;font-size:21px;line-height:1;animation:sfBrinco 2.4s ease-in-out infinite}
+  .sorteo-fab .sf-txt{display:flex;flex-direction:column;text-align:left;line-height:1.1}
+  .sorteo-fab .sf-txt b{font-family:Oswald,system-ui;font-size:16px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+  .sorteo-fab .sf-txt small{font-family:Inter,system-ui;font-size:11.5px;font-weight:600;opacity:.72;margin-top:1px}
+  .sorteo-fab .sf-arr{font-size:24px;font-weight:700;line-height:1;margin-left:2px}
+  @keyframes sfPulso{0%{box-shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 0 rgba(179,252,6,.55)}70%{box-shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 18px rgba(179,252,6,0)}100%{box-shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 0 rgba(179,252,6,0)}}
+  @keyframes sfBrinco{0%,68%,100%{transform:rotate(0)}74%{transform:rotate(-14deg) scale(1.08)}80%{transform:rotate(11deg) scale(1.08)}86%{transform:rotate(-6deg)}92%{transform:rotate(0)}}
+  @media (prefers-reduced-motion:reduce){.sorteo-fab,.sorteo-fab .sf-ico{animation:none}}
+  /* espacio para que el botón nunca tape las opciones; se oculta mientras se llena un formulario */
+  #login{padding-bottom:110px}
+  #login:has(.lform:not(.hidden)) .sorteo-fab{display:none}
+  @media(max-width:640px){
+    .sorteo-fab{left:50%;right:auto;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:6px 16px 6px 6px;gap:9px;white-space:nowrap}
+    .sorteo-fab:hover{transform:translateX(-50%)}
+    .sorteo-fab:active{transform:translateX(-50%) scale(.97)}
+    .sorteo-fab .sf-ico{width:36px;height:36px;font-size:18px}
+    .sorteo-fab .sf-txt b{font-size:14px}
+    .sorteo-fab .sf-txt small{font-size:10.5px}
+    #login{padding-bottom:env(safe-area-inset-bottom)}
+    #login .card{padding-bottom:66px;overflow-y:auto;justify-content:center;justify-content:safe center}
+    #login:has(.lform:not(.hidden)) .card{padding-bottom:10px}
+  }
+  /* celulares bajos y navegador dentro de Instagram/Facebook (de ahí llega la publicidad):
+     se compacta la portada para que todo quepa en una pantalla, sin quedar bajo el botón del sorteo */
+  @media(max-width:640px) and (max-height:800px){
+    #login img{height:52px;width:52px;margin-bottom:4px}
+    #login h1{font-size:20px}
+    #login p{margin:3px 0 6px}
+    .ig-home{margin:4px auto 8px;padding:5px 14px;font-size:12px}
+    #loginChoice{gap:7px}
+    .lbtn{padding:9px 12px;gap:11px}
+    .lbtn .lbi{width:36px;height:36px;font-size:18px}
+    .lbtn .lbt{font-size:13.5px}
+    .lbtn .lbt small{font-size:10.5px;margin-top:2px}
+    .lbtn .lba{width:26px;height:26px;font-size:18px}
+    #login p.credito{margin-top:8px}
+  }
+  @media(max-width:640px) and (max-height:620px){
+    #login img{height:38px;width:38px;margin-bottom:2px}
+    #login h1{font-size:18px}
+    #login p{margin:2px 0 4px;font-size:9.5px}
+    .ig-home{margin:2px auto 5px;padding:4px 12px}
+    #loginChoice{gap:5px}
+    .lbtn{padding:6px 10px;gap:10px}
+    .lbtn .lbi{width:32px;height:32px;font-size:16px}
+    .lbtn .lbt{font-size:13px}
+    .lbtn .lbt small{font-size:10px;margin-top:1px}
+    .lbtn .lba{width:24px;height:24px;font-size:16px}
+    #login p.credito{margin-top:5px}
+    .sorteo-fab{bottom:calc(8px + env(safe-area-inset-bottom));padding:4px 14px 4px 4px;gap:8px}
+    .sorteo-fab .sf-ico{width:32px;height:32px;font-size:16px}
+    .sorteo-fab .sf-txt b{font-size:13px}
+    .sorteo-fab .sf-txt small{font-size:10px}
+    #login .card{padding-bottom:52px}
+  }
   /* formularios */
   .lform{text-align:left}
   .lform label{color:rgba(255,255,255,.6)}
@@ -884,6 +946,12 @@
 
     <p class="credito">Página realizada por <a href="https://spotgo.cl" target="_blank" rel="noopener">Spotgo Tecnología SpA</a></p>
   </div>
+  <!-- botón flotante al sorteo (la publicidad trae gente a esta portada) -->
+  <a class="sorteo-fab" href="https://ganaconpremium.cl/" target="_blank" rel="noopener" aria-label="Participa en el sorteo de Premium Motorbikes en ganaconpremium.cl (se abre en otra pestaña)">
+    <span class="sf-ico" aria-hidden="true">🎁</span>
+    <span class="sf-txt"><b>Participa en el sorteo</b><small>ganaconpremium.cl</small></span>
+    <span class="sf-arr" aria-hidden="true">›</span>
+  </a>
 </div>
 
 <!-- ===================== APP (LISTADO) ===================== -->
