@@ -255,6 +255,8 @@
   .scard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--rojo)}
   .scard .folio{font-family:Oswald;font-size:13px;color:var(--gris5);letter-spacing:1px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   .scard .fechacorta{font-family:Inter;font-weight:500;font-size:11.5px;letter-spacing:0;color:var(--gris5);white-space:nowrap}
+  .scard .folio{flex-wrap:wrap;row-gap:2px}
+  .scard .fechacorta.ent{color:var(--acento-txt);font-weight:600}
   .scard .moto{font-size:17px;font-weight:700;margin:2px 0}
   .scard .cli{font-size:13.5px;color:var(--gris5)}
   .scard .foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
@@ -337,6 +339,12 @@
   .sttbl .num{text-align:right}
   .sttbl tr.stsem td{background:var(--tint-acento);font-weight:700}
   .sttbl .stind{color:var(--gris5);margin-left:6px}
+  .stgan{border:1.5px solid var(--lima-2);border-radius:14px;padding:12px 14px 14px;background:var(--panel)}
+  .stcard.gan{background:var(--tint-acento);outline:1.5px solid var(--lima-2)}
+  .stcard.neg b{color:var(--peligro)}
+  .sttbl tr.sttot td{font-weight:700;background:var(--panel2)}
+  .stwarn{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:#fff7ed;color:#9a3412;font-size:12.5px;line-height:1.45}
+  [data-theme="dark"] .stwarn{background:#3a2412;color:#fdba74}
   .sttbl small{color:var(--gris5)}
 
   /* gestión de marcas y modelos */
@@ -528,6 +536,7 @@
   .pcard .pprecio{font-family:Oswald;font-size:20px;padding-top:9px;padding-bottom:9px}
   .pcard .pstock{font-size:11px;color:var(--gris5);margin-top:2px}
   .pcard .pstock.agotado{color:var(--peligro);font-weight:700}
+  .pcard .pstock.sincosto{color:#b45309;font-weight:600}
   .pcard .padd{margin-top:auto;background:var(--verde);color:#fff;padding:9px;font-size:13px;width:100%}
   .pcard .padd:hover{background:var(--verde-osc)}
   .pcard .padd.in{background:var(--tinta)}
@@ -1176,6 +1185,11 @@
       <div><label>Precio</label><input id="pPrecio" type="number" inputmode="numeric" placeholder="0"></div>
       <div><label>Descuento % (oferta)</label><input id="pDescuento" type="number" inputmode="numeric" min="0" max="100" placeholder="0"></div>
     </div>
+    <div id="pCostoBox" style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--tint-acento)">
+      <label>Costo para el taller (lo que nos cuesta) · solo lo ve el administrador</label>
+      <input id="pCosto" type="number" inputmode="numeric" min="0" placeholder="Déjalo vacío si todavía no lo sabes">
+      <div id="pMargen" class="modalsub" style="margin:6px 0 0;min-height:16px"></div>
+    </div>
     <div style="margin-bottom:12px"><label>Nombre</label><input id="pNombre" placeholder="Ej: Motul 5100 10W40"></div>
     <div class="row c2" style="margin-bottom:12px">
       <div><label>Marca (opcional)</label><input id="pMarca" placeholder="Ej: Motul"></div>
@@ -1521,14 +1535,24 @@
 <div id="excelModal" class="modalov">
   <div class="modalbox">
     <h3>📊 Descargar Excel</h3>
-    <p class="modalsub">Servicios con todo el detalle, por trabajador o de todos. Incluye un resumen y el detalle de cada ítem.</p>
+    <p class="modalsub">Ganancia real por mes, resumen por trabajador, cada servicio y cada ítem con su costo, gastos varios y tiempos.</p>
     <label>Trabajador</label>
     <select id="xlTrab" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--gris2);margin-bottom:12px"></select>
+    <label>Servicios a incluir</label>
+    <select id="xlTipo" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--gris2);margin-bottom:12px">
+      <option value="entrega" selected>Motos entregadas · por fecha de entrega (comisiones y ganancia)</option>
+      <option value="recepcion">Todos los servicios · por fecha de recepción</option>
+    </select>
     <div class="row c2">
       <div><label>Desde</label><input type="date" id="xlDesde"></div>
       <div><label>Hasta</label><input type="date" id="xlHasta"></div>
     </div>
-    <p class="modalsub" style="margin:8px 0 0">Déjalas vacías para incluir todo. El filtro de fecha usa el día en que se recibió la moto.</p>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn-ghost" id="xlEsteMes" style="padding:8px 12px;font-size:13px">Este mes</button>
+      <button class="btn-ghost" id="xlMesPasado" style="padding:8px 12px;font-size:13px">Mes pasado</button>
+      <button class="btn-ghost" id="xlTodo" style="padding:8px 12px;font-size:13px">Todo el historial</button>
+    </div>
+    <p class="modalsub" id="xlAyuda" style="margin:8px 0 0"></p>
     <div id="xlMsg" class="modalsub" style="margin:10px 0 0;min-height:18px"></div>
     <button class="btn-ghost hidden" id="xlGuardarBtn" style="width:100%;margin-top:8px">⬇️ Toca aquí para guardar el archivo</button>
     <div class="modalact">
@@ -1541,13 +1565,14 @@
 <!-- MODAL ESTADÍSTICAS (solo admin) -->
 <div id="statsModal" class="modalov">
   <div class="modalbox" style="max-width:1000px">
-    <h3>📈 Estadísticas de trabajo</h3>
-    <p class="modalsub">Servicios de cada trabajador y cuánto tardó cada uno, desde que lo tomó hasta que quedó "Lista para retiro". Solo lo ve el administrador.</p>
+    <h3>📈 Estadísticas</h3>
+    <p class="modalsub">Ganancia real del taller, servicios de cada trabajador y cuánto tardó cada uno (desde que lo tomó hasta que quedó "Lista para retiro"). Solo lo ve el administrador.</p>
     <div class="row c2">
       <div><label>Trabajador</label><select id="stTrab" style="width:100%;padding:11px;border-radius:10px;border:1px solid var(--gris2)"><option value="__todos">Todos los trabajadores</option></select></div>
       <div><label>Período</label>
         <select id="stPer" style="width:100%;padding:11px;border-radius:10px;border:1px solid var(--gris2)">
           <option value="semana">Esta semana</option><option value="mes" selected>Este mes</option>
+          <option value="mespasado">Mes pasado</option>
           <option value="todo">Todo el historial</option><option value="rango">Elegir fechas…</option>
         </select></div>
     </div>
@@ -1559,6 +1584,31 @@
         <button class="btn-ghost" id="stActualizar" style="padding:12px 14px">🔄 Actualizar</button>
         <button class="btn-save" id="stExcel" style="flex:0 0 auto;padding:12px 16px">📊 Descargar Excel</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL GASTOS VARIOS (solo admin) -->
+<div id="gastosModal" class="modalov">
+  <div class="modalbox" style="max-width:560px">
+    <h3>🧾 Gastos varios del taller</h3>
+    <p class="modalsub">Compras del taller que no se le cobran al cliente: silicona, productos de limpieza, guantes, etc. Se restan de la ganancia real del mes. Solo lo ve el administrador.</p>
+    <div class="row c2">
+      <div><label>Mes</label><input type="month" id="gMes"></div>
+      <div style="display:flex;align-items:flex-end"><div id="gTotal" style="font-family:Oswald;font-size:20px;padding:0 0 8px"></div></div>
+    </div>
+    <div style="margin-top:12px;padding:12px;border-radius:12px;background:var(--panel2)">
+      <div class="row c2" style="margin-bottom:10px">
+        <div><label>Fecha</label><input type="date" id="gFecha"></div>
+        <div><label>Monto</label><input type="number" id="gMonto" inputmode="numeric" min="1" placeholder="Ej: 15990"></div>
+      </div>
+      <label>Descripción</label>
+      <input id="gDesc" maxlength="200" placeholder="Ej: Silicona, guantes de nitrilo, desengrasante…">
+      <button class="btn-save" id="gAgregar" style="width:100%;margin-top:10px;padding:12px">➕ Agregar gasto</button>
+    </div>
+    <div id="gLista" style="margin-top:12px"></div>
+    <div class="modalact">
+      <button class="btn-ghost" id="gCerrar">Cerrar</button>
     </div>
   </div>
 </div>
@@ -2001,11 +2051,21 @@ async function pedirLista(armar){
 }
 const TANDA_ENTREGADOS = 10;
 let entOffset = 0, hayMasEnt = false, cargandoMas = false;
+// los entregados van por fecha de entrega (la más reciente primero): con esa fecha se calculan las comisiones
+function ordenEntregados(q){ return q.order('fecha_entregado',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}); }
+// orden de la lista: primero los que están en el taller (por fecha de recepción), después los entregados (por fecha de entrega)
+function ordenLista(a,b){
+  const ea = a.estado==='entregado', eb = b.estado==='entregado';
+  if (ea!==eb) return ea ? 1 : -1;
+  const fa = ea ? (a.fecha_entregado||a.created_at) : (a.fecha_recibido||a.created_at);
+  const fb = eb ? (b.fecha_entregado||b.created_at) : (b.fecha_recibido||b.created_at);
+  return new Date(fb||0) - new Date(fa||0);
+}
 async function loadServicios(){
   // activos: todos (suelen ser pocos). Entregados: solo la primera tanda; el resto con "Ver más".
   const [act, ent] = await Promise.all([
     pedirLista(q=>q.neq('estado','entregado').order('created_at',{ascending:false})),
-    pedirLista(q=>q.eq('estado','entregado').order('created_at',{ascending:false}).range(0,TANDA_ENTREGADOS-1))
+    pedirLista(q=>ordenEntregados(q.eq('estado','entregado')).range(0,TANDA_ENTREGADOS-1))
   ]);
   const error = act.error || ent.error;
   if (error){ toast('Error al cargar: '+error.message,'bad'); return; }
@@ -2017,8 +2077,8 @@ async function loadServicios(){
 }
 async function verMasEntregados(){
   if (cargandoMas) return; cargandoMas = true;
-  const { data, error } = await pedirLista(q=>q.eq('estado','entregado')
-    .order('created_at',{ascending:false}).range(entOffset, entOffset+TANDA_ENTREGADOS-1));
+  const { data, error } = await pedirLista(q=>ordenEntregados(q.eq('estado','entregado'))
+    .range(entOffset, entOffset+TANDA_ENTREGADOS-1));
   cargandoMas = false;
   if (error){ toast('No se pudo cargar más: '+error.message,'bad'); return; }
   const nuevos = (data||[]).filter(n=>!servicios.some(x=>x.id===n.id));
@@ -2050,7 +2110,7 @@ function renderList(){
     if (!q) return true;
     return [s.folio,s.moto_patente,s.moto_marca,s.moto_modelo,s.cliente_nombre]
       .some(v=>(v||'').toLowerCase().includes(q));
-  });
+  }).sort(ordenLista);
   const L = $('#list');
   if (!arr.length){
     L.innerHTML = `<div class="empty" style="grid-column:1/-1">
@@ -2062,7 +2122,9 @@ function renderList(){
     const moto = [s.moto_marca,s.moto_modelo].filter(Boolean).join(' ') || 'Moto sin datos';
     const pat  = s.moto_patente ? `<span style="font-family:Oswald;color:var(--acento-txt)"> · ${esc(s.moto_patente)}</span>`:'';
     return `<div class="scard" data-id="${s.id}">
-      <div class="folio"><span>${esc(s.folio)}</span><span class="fechacorta">${fechaCorta(s.fecha_recibido||s.created_at)}</span></div>
+      <div class="folio"><span>${esc(s.folio)}</span>${(s.estado==='entregado'&&s.fecha_entregado)
+        ? `<span class="fechacorta ent" title="Fecha de entrega">Entregada ${fechaCorta(s.fecha_entregado)}</span>`
+        : `<span class="fechacorta" title="Fecha de recepción">${fechaCorta(s.fecha_recibido||s.created_at)}</span>`}</div>
       <div class="moto">${esc(moto)}${pat}</div>
       <div class="cli">${esc(s.cliente_nombre||'Cliente sin nombre')} · ${esc(s.plan_nombre||'Servicio libre')}</div>
       <div class="foot">
@@ -2444,11 +2506,24 @@ async function abrirExcel(pre){
     (data||[]).forEach(x=>{ if (x.tomado_por) nombres.add(x.tomado_por); if (x.creado_por) nombres.add(x.creado_por); });
   }catch(e){}
   [...nombres].sort((a,b)=>a.localeCompare(b,'es')).forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; sel.appendChild(o); });
+  $('#xlTipo').value = (pre && pre.tipo) || 'entrega';
   if (pre){
     if (pre.trab && [...sel.options].some(o=>o.value===pre.trab)) sel.value = pre.trab;
     $('#xlDesde').value = pre.desde||''; $('#xlHasta').value = pre.hasta||'';
   } else { $('#xlDesde').value=''; $('#xlHasta').value=''; }
+  ayudaExcel();
 }
+function ayudaExcel(){
+  $('#xlAyuda').textContent = $('#xlTipo').value==='recepcion'
+    ? 'Fechas vacías = todo. Las fechas son las de recepción e incluye también las motos que siguen en el taller. La hoja "Ganancia por mes" siempre usa la fecha de entrega.'
+    : 'Fechas vacías = todo. Las fechas son las de entrega: así se calculan las comisiones y la ganancia real del mes.';
+}
+// 'YYYY-MM-DD' → 'DD-MM-YYYY'
+function fmtDiaCL(d){ return d ? d.slice(8,10)+'-'+d.slice(5,7)+'-'+d.slice(0,4) : ''; }
+$('#xlTipo').addEventListener('change', ayudaExcel);
+$('#xlEsteMes').onclick = ()=>{ const [a,b]=mesActual(); $('#xlDesde').value=a; $('#xlHasta').value=b; };
+$('#xlMesPasado').onclick = ()=>{ const [a,b]=mesPasado(); $('#xlDesde').value=a; $('#xlHasta').value=b; };
+$('#xlTodo').onclick = ()=>{ $('#xlDesde').value=''; $('#xlHasta').value=''; };
 function xlEstiloTabla(ws, cols){
   const h=ws.getRow(1); h.height=24;
   h.eachCell(c=>{ c.font={bold:true,color:{argb:'FFB3FC06'},size:11};
@@ -2467,6 +2542,9 @@ async function generarExcel(){
   const msg=$('#xlMsg'), btn=$('#xlGo');
   btn.disabled=true; btn.textContent='Generando…'; $('#xlGuardarBtn').classList.add('hidden');
   try{
+    const sel=$('#xlTrab').value, desde=$('#xlDesde').value, hasta=$('#xlHasta').value;
+    const tipo = $('#xlTipo').value==='recepcion' ? 'recepcion' : 'entrega';
+    if (desde && hasta && desde>hasta){ msg.textContent='La fecha "Desde" es posterior a "Hasta".'; return; }
     msg.textContent='Cargando servicios…';
     const todos = [];
     for (let ini=0; ; ini+=1000){
@@ -2475,44 +2553,86 @@ async function generarExcel(){
       todos.push(...(data||[]));
       if (!data || data.length < 1000) break;
     }
-    const sel=$('#xlTrab').value, desde=$('#xlDesde').value, hasta=$('#xlHasta').value;
-    let filas=todos;
+    msg.textContent='Cargando costos y gastos…';
+    await cargarNombresProductos();
+    await cargarFinanzas();
+
+    // fecha que manda en el filtro y el orden: entrega (comisiones y ganancia) o recepción
+    const fechaRef = s => tipo==='entrega' ? s.fecha_entregado : (s.fecha_recibido||s.created_at);
+    let filas = tipo==='entrega' ? todos.filter(s=>s.estado==='entregado' && s.fecha_entregado) : todos.slice();
     if (sel==='__sin') filas=filas.filter(s=>!s.tomado_por);
     else if (sel!=='__todos') filas=filas.filter(s=>responsable(s)===sel);
-    if (desde) filas=filas.filter(s=>xlDia(s.fecha_recibido||s.created_at)>=desde);
-    if (hasta) filas=filas.filter(s=>xlDia(s.fecha_recibido||s.created_at)<=hasta);
-    if (!filas.length){ msg.textContent='No hay servicios con ese filtro.'; return; }
+    if (desde) filas=filas.filter(s=>xlDia(fechaRef(s))>=desde);
+    if (hasta) filas=filas.filter(s=>xlDia(fechaRef(s))<=hasta);
+    filas.sort((a,b)=>new Date(fechaRef(b)) - new Date(fechaRef(a)));
+    const gan = resumenGanancia(todos, desde, hasta);   // taller completo, por fecha de entrega
+    if (!filas.length && !gan.filas.length){ msg.textContent='No hay servicios ni gastos con ese filtro.'; return; }
 
     msg.textContent='Armando el archivo…';
     await cargarExcelJS();
-    await cargarNombresProductos();
-    const mano = new Map(filas.map(s=>[s.id, clasificarItems(s)]));   // mano de obra y repuestos/insumos de cada servicio
+    const mano = new Map(filas.map(s=>[s.id, clasificarItems(s)]));    // mano de obra y repuestos/insumos de cada servicio
+    const fin  = new Map(filas.map(s=>[s.id, finanzasServicio(s)]));   // costo de repuestos de cada servicio
     const wb=new ExcelJS.Workbook(); wb.creator='Premium Motorbikes'; wb.created=new Date();
-    const MONEDA='"$"#,##0', FECHA='dd-mm-yyyy hh:mm';
+    wb.calcProperties = { fullCalcOnLoad:true };   // Excel recalcula las fórmulas al abrir
+    const MONEDA='"$"#,##0;[Red]-"$"#,##0', FECHA='dd-mm-yyyy hh:mm', DIA='dd-mm-yyyy', PCT='0.0%;[Red]-0.0%';
+    const rango=(desde||hasta)?((desde?fmtDiaCL(desde):'el inicio')+' a '+(hasta?fmtDiaCL(hasta):'hoy')):'Todo el historial';
+    const tipoTxt = tipo==='entrega' ? 'Motos entregadas (por fecha de entrega)' : 'Todos los servicios (por fecha de recepción)';
+    const nota = (ws, txt, opts)=>{ const r=ws.addRow([txt]); if (opts&&opts.bold) r.font={bold:true}; if (opts&&opts.color) r.font={...(r.font||{}),color:{argb:opts.color}}; return r; };
+    const finOk = finanzasDisponibles();
 
-    // --- Hoja 1: resumen por trabajador
-    const wr=wb.addWorksheet('Resumen');
+    // --- Hoja 1: ganancia real por mes (taller completo)
+    const wg=wb.addWorksheet('Ganancia por mes');
+    wg.columns=[{header:'Mes',key:'mes',width:18},{header:'Motos entregadas',key:'n',width:12},{header:'Total cobrado',key:'cob',width:16},
+      {header:'Mano de obra',key:'mo',width:16},{header:'Venta repuestos e insumos',key:'ins',width:18},{header:'Descuentos y ajustes',key:'desc',width:15},
+      {header:'Costo de repuestos',key:'cos',width:16},{header:'Gastos varios',key:'gas',width:15},{header:'Ganancia real',key:'gan',width:17},{header:'Margen',key:'mar',width:10}];
+    gan.filas.forEach(o=>{
+      const r = wg.rowCount+1;
+      wg.addRow({mes:mesLabel(o.mes),n:o.n,cob:o.cobrado,mo:o.mo,ins:o.ins,desc:o.desc,cos:o.costo,gas:o.gastos,
+        gan:{formula:`C${r}-G${r}-H${r}`,result:o.ganancia}, mar:{formula:`IF(C${r}=0,0,I${r}/C${r})`,result:o.margen}});
+    });
+    if (gan.filas.length){
+      const a=2, b=wg.rowCount, r=b+1, t=gan.tot;
+      const suma = (col,res)=>({formula:`SUM(${col}${a}:${col}${b})`,result:res});
+      wg.addRow({mes:'TOTAL',n:suma('B',t.n),cob:suma('C',t.cobrado),mo:suma('D',t.mo),ins:suma('E',t.ins),desc:suma('F',t.desc),
+        cos:suma('G',t.costo),gas:suma('H',t.gastos),gan:{formula:`C${r}-G${r}-H${r}`,result:t.ganancia},mar:{formula:`IF(C${r}=0,0,I${r}/C${r})`,result:t.margen}});
+    } else wg.addRow({mes:'Sin motos entregadas ni gastos en el período'});
+    xlEstiloTabla(wg,10);
+    ['cob','mo','ins','desc','cos','gas','gan'].forEach(k=>wg.getColumn(k).numFmt=MONEDA); wg.getColumn('mar').numFmt=PCT;
+    wg.getColumn('gan').font={bold:true};
+    if (gan.filas.length){ const u=wg.getRow(wg.rowCount); u.font={bold:true}; u.eachCell(c=>c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE9FBC0'}}); }
+    wg.addRow([]);
+    nota(wg,'Período: '+rango+' · Motos entregadas según su fecha de entrega · Incluye a todos los trabajadores (los gastos varios son del taller completo).');
+    nota(wg,'Ganancia real = Total cobrado − Costo de repuestos − Gastos varios.  Mano de obra + Venta repuestos − Descuentos y ajustes = Total cobrado.',{bold:true});
+    nota(wg,'Costo de repuestos: el costo ingresado en la Tienda para cada producto (el de hoy), multiplicado por la cantidad usada.');
+    if (!finOk) nota(wg,'⚠️ Los costos y gastos varios no se pudieron leer de la base de datos ('+(costosProdError||finGastosError||'sin acceso')+'): esta hoja no los descuenta.',{color:'FFB91C1C'});
+    else if (gan.tot.sinCosto>0) nota(wg,'⚠️ '+money(gan.tot.sinCosto)+' vendidos en repuestos no tienen costo ingresado: la ganancia real puede ser menor. Revisa la hoja "Repuestos sin costo".',{color:'FFB45309'});
+    nota(wg,'Generado el '+new Date().toLocaleString('es-CL',{timeZone:TZ_CL}));
+
+    // --- Hoja 2: resumen por trabajador
+    const wr=wb.addWorksheet('Resumen por trabajador');
     wr.columns=[{header:'Trabajador',key:'t',width:30},{header:'Servicios',key:'n',width:12},{header:'Entregados',key:'e',width:13},
       {header:'En curso',key:'c',width:12},{header:'Mano de obra',key:'mo',width:18},{header:'Repuestos e insumos',key:'ri',width:20},
-      {header:'Total vendido',key:'v',width:18},{header:'Promedio por servicio',key:'p',width:22}];
+      {header:'Total vendido',key:'v',width:18},{header:'Costo repuestos',key:'cos',width:17},{header:'Ganancia bruta',key:'gb',width:17},
+      {header:'Promedio por servicio',key:'p',width:22}];
     const agr={};
-    filas.forEach(s=>{ const k=responsable(s); const a=agr[k]||(agr[k]={n:0,e:0,v:0,mo:0,ri:0}); const c=mano.get(s.id);
-      a.n++; if(s.estado==='entregado') a.e++; a.v+=Number(s.total)||0; a.mo+=c.mo; a.ri+=c.ins; });
-    let tn=0,te=0,tv=0,tmo=0,tri=0;
-    Object.keys(agr).sort().forEach(k=>{ const a=agr[k]; tn+=a.n; te+=a.e; tv+=a.v; tmo+=a.mo; tri+=a.ri;
-      wr.addRow({t:k,n:a.n,e:a.e,c:a.n-a.e,mo:a.mo,ri:a.ri,v:a.v,p:Math.round(a.v/a.n)}); });
-    wr.addRow({t:'TOTAL',n:tn,e:te,c:tn-te,mo:tmo,ri:tri,v:tv,p:Math.round(tv/tn)});
-    xlEstiloTabla(wr,8);
-    ['mo','ri','v','p'].forEach(k=>wr.getColumn(k).numFmt=MONEDA);
-    const ult=wr.getRow(wr.rowCount); ult.font={bold:true};
+    filas.forEach(s=>{ const k=responsable(s); const a=agr[k]||(agr[k]={n:0,e:0,v:0,mo:0,ri:0,cos:0}); const c=mano.get(s.id);
+      a.n++; if(s.estado==='entregado') a.e++; a.v+=Number(s.total)||0; a.mo+=c.mo; a.ri+=c.ins; a.cos+=fin.get(s.id).costo; });
+    const T={n:0,e:0,v:0,mo:0,ri:0,cos:0};
+    Object.keys(agr).sort((a,b)=>a.localeCompare(b,'es')).forEach(k=>{ const a=agr[k]; for (const x in T) T[x]+=a[x];
+      wr.addRow({t:k,n:a.n,e:a.e,c:a.n-a.e,mo:a.mo,ri:a.ri,v:a.v,cos:a.cos,gb:a.v-a.cos,p:Math.round(a.v/a.n)}); });
+    if (T.n) wr.addRow({t:'TOTAL',n:T.n,e:T.e,c:T.n-T.e,mo:T.mo,ri:T.ri,v:T.v,cos:T.cos,gb:T.v-T.cos,p:Math.round(T.v/T.n)});
+    else wr.addRow({t:'Sin servicios en el filtro elegido'});
+    xlEstiloTabla(wr,10);
+    ['mo','ri','v','cos','gb','p'].forEach(k=>wr.getColumn(k).numFmt=MONEDA);
+    if (T.n) wr.getRow(wr.rowCount).font={bold:true};
     wr.addRow([]);
-    const rango=(desde||hasta)?((desde||'inicio')+' a '+(hasta||'hoy')):'Todo el historial';
-    wr.addRow(['Filtro: '+($('#xlTrab').selectedOptions[0].textContent)+' · Período: '+rango]);
-    wr.addRow(['Generado el '+new Date().toLocaleString('es-CL',{timeZone:TZ_CL})]);
-    wr.addRow(['Nota: "Realizado por" es quien tomó el servicio; en los servicios anteriores a la función "Tomar" se usa quien los ingresó.']);
-    wr.addRow(['Mano de obra = servicios del plan y trabajos (cambio de…, reparación, mantención, mano de obra, etc.). Repuestos e insumos = productos de la tienda y piezas. La clasificación de cada ítem está en la hoja "Detalle de ítems".']);
+    nota(wr,'Filtro: '+($('#xlTrab').selectedOptions[0]||{}).textContent+' · '+tipoTxt+' · Período: '+rango);
+    nota(wr,'Generado el '+new Date().toLocaleString('es-CL',{timeZone:TZ_CL}));
+    nota(wr,'Nota: "Realizado por" es quien tomó el servicio; en los servicios anteriores a la función "Tomar" se usa quien los ingresó.');
+    nota(wr,'Ganancia bruta = Total vendido − Costo de repuestos (sin restar los gastos varios, que son del taller completo y se ven en "Ganancia por mes").');
+    nota(wr,'Mano de obra = servicios del plan y trabajos (cambio de…, reparación, mantención, mano de obra, etc.). Repuestos e insumos = productos de la tienda y piezas. La clasificación de cada ítem está en la hoja "Detalle de ítems".');
 
-    // --- Hoja 2: servicios
+    // --- Hoja 3: servicios
     const ws=wb.addWorksheet('Servicios');
     ws.columns=[
       {header:'Folio',key:'folio',width:17},{header:'Fecha recibido',key:'rec',width:17},{header:'Fecha entregado',key:'ent',width:17},
@@ -2521,40 +2641,81 @@ async function generarExcel(){
       {header:'Patente',key:'pat',width:11},{header:'Moto',key:'moto',width:24},{header:'Km',key:'km',width:10},
       {header:'Categoría',key:'cat',width:16},{header:'Plan',key:'plan',width:18},{header:'N° ítems',key:'ni',width:9},
       {header:'Desc. %',key:'desc',width:9},{header:'Mano de obra',key:'mo',width:15},{header:'Repuestos e insumos',key:'ri',width:18},
-      {header:'Total',key:'total',width:15},{header:'Observaciones',key:'obs',width:44}];
+      {header:'Total',key:'total',width:15},{header:'Costo repuestos',key:'cos',width:16},{header:'Ganancia bruta',key:'gb',width:16},
+      {header:'Repuestos sin costo',key:'sc',width:17},{header:'Observaciones',key:'obs',width:44}];
     filas.forEach(s=>{
-      const items=Array.isArray(s.items)?s.items:[];
+      const items=Array.isArray(s.items)?s.items:[], f=fin.get(s.id), tot=Number(s.total)||0;
       ws.addRow({folio:s.folio,rec:xlFecha(s.fecha_recibido||s.created_at),ent:xlFecha(s.fecha_entregado),
         estado:estadoLabel(s.estado),tom:responsable(s),asig:s.tomado_por?'Lo tomó':'Quien lo ingresó',cre:s.creado_por||'',
         cli:s.cliente_nombre||'',rut:s.cliente_rut||'',tel:s.cliente_telefono||'',pat:s.moto_patente||'',
         moto:[s.moto_marca,s.moto_modelo].filter(Boolean).join(' '),km:s.kilometraje||null,
         cat:(typeof CAT_LABEL!=='undefined'&&CAT_LABEL[s.categoria])||s.categoria||'',plan:s.plan_nombre||'',
-        ni:items.length,desc:Number(s.descuento)||0,mo:mano.get(s.id).mo,ri:mano.get(s.id).ins,total:Number(s.total)||0,obs:s.observaciones||''});
+        ni:items.length,desc:Number(s.descuento)||0,mo:mano.get(s.id).mo,ri:mano.get(s.id).ins,total:tot,
+        cos:f.costo,gb:tot-f.costo,sc:f.ventaSinCosto||null,obs:s.observaciones||''});
     });
-    xlEstiloTabla(ws,21);
+    if (!filas.length) ws.addRow({folio:'Sin servicios en el filtro elegido'});
+    xlEstiloTabla(ws,24);
     ['rec','ent'].forEach(k=>ws.getColumn(k).numFmt=FECHA);
-    ['mo','ri','total'].forEach(k=>ws.getColumn(k).numFmt=MONEDA); ws.getColumn('km').numFmt='#,##0';
+    ['mo','ri','total','cos','gb','sc'].forEach(k=>ws.getColumn(k).numFmt=MONEDA); ws.getColumn('km').numFmt='#,##0';
 
-    // --- Hoja 3: detalle de ítems
+    // --- Hoja 4: detalle de ítems (con su costo)
     const wd=wb.addWorksheet('Detalle de ítems');
     wd.columns=[
-      {header:'Folio',key:'folio',width:17},{header:'Fecha recibido',key:'rec',width:17},{header:'Patente',key:'pat',width:11},
-      {header:'Cliente',key:'cli',width:24},{header:'Realizado por',key:'tom',width:22},{header:'Detalle',key:'det',width:46},
-      {header:'Tipo',key:'tipo',width:18},{header:'Agregado por',key:'ag',width:22},{header:'Cant.',key:'cant',width:8},
-      {header:'Precio unit.',key:'pu',width:15},{header:'Desc. %',key:'d',width:9},{header:'Subtotal',key:'sub',width:15}];
+      {header:'Folio',key:'folio',width:17},{header:'Fecha recibido',key:'rec',width:17},{header:'Fecha entregado',key:'ent',width:17},
+      {header:'Patente',key:'pat',width:11},{header:'Cliente',key:'cli',width:24},{header:'Realizado por',key:'tom',width:22},
+      {header:'Detalle',key:'det',width:46},{header:'Tipo',key:'tipo',width:18},{header:'Agregado por',key:'ag',width:22},
+      {header:'Cant.',key:'cant',width:8},{header:'Precio unit.',key:'pu',width:15},{header:'Desc. %',key:'d',width:9},{header:'Subtotal',key:'sub',width:15},
+      {header:'Costo unit.',key:'cu',width:14},{header:'Costo total',key:'ct',width:14},{header:'Ganancia',key:'gi',width:14},{header:'Costo',key:'ce',width:30}];
     filas.forEach(s=>{
       (Array.isArray(s.items)?s.items:[]).forEach(it=>{
-        wd.addRow({folio:s.folio,rec:xlFecha(s.fecha_recibido||s.created_at),pat:s.moto_patente||'',cli:s.cliente_nombre||'',
-          tom:responsable(s),det:it.descripcion||'',
-          tipo:esManoObra(it)?'Mano de obra':'Repuesto / insumo',
-          ag:it.creado_por||'',cant:Number(it.cantidad)||1,pu:Number(it.precio)||0,d:Number(it.descuento)||0,sub:itemNeto(it)});
+        const mo=esManoObra(it), c=costoItem(it), sub=itemNeto(it);
+        const ok = c.estado==='ok';
+        wd.addRow({folio:s.folio,rec:xlFecha(s.fecha_recibido||s.created_at),ent:xlFecha(s.fecha_entregado),pat:s.moto_patente||'',
+          cli:s.cliente_nombre||'',tom:responsable(s),det:it.descripcion||'',
+          tipo:mo?'Mano de obra':'Repuesto / insumo',ag:it.creado_por||'',cant:Number(it.cantidad)||1,pu:Number(it.precio)||0,
+          d:Number(it.descuento)||0,sub,cu:ok?c.unit:null,ct:ok?c.total:null,
+          gi:ok?sub-c.total:(mo?sub:null),
+          ce:ok?ESTADO_COSTO.ok:(mo?'Mano de obra (sin costo)':(sub>0?ESTADO_COSTO[c.estado]:'—'))});
       });
     });
     if (wd.rowCount===1) wd.addRow({folio:'Sin ítems en el filtro elegido'});
-    xlEstiloTabla(wd,12);
-    wd.getColumn('rec').numFmt=FECHA; wd.getColumn('pu').numFmt=MONEDA; wd.getColumn('sub').numFmt=MONEDA;
+    xlEstiloTabla(wd,17);
+    ['rec','ent'].forEach(k=>wd.getColumn(k).numFmt=FECHA);
+    ['pu','sub','cu','ct','gi'].forEach(k=>wd.getColumn(k).numFmt=MONEDA);
 
-    // --- Hoja 4: tiempos por servicio
+    // --- Hoja 5: repuestos vendidos sin costo (lo que falta ingresar en la Tienda)
+    const wsc=wb.addWorksheet('Repuestos sin costo');
+    wsc.columns=[{header:'Repuesto / producto',key:'nom',width:46},{header:'Situación',key:'est',width:36},
+      {header:'Veces vendido',key:'veces',width:13},{header:'Cantidad',key:'cant',width:11},{header:'Venta total',key:'v',width:16}];
+    const sinCosto = repuestosSinCosto(gan.entregados);
+    sinCosto.forEach(o=>wsc.addRow({nom:o.nombre,est:ESTADO_COSTO[o.estado],veces:o.veces,cant:o.cant,v:o.valor}));
+    if (sinCosto.length){ const a=2,b=wsc.rowCount; wsc.addRow({nom:'TOTAL',veces:{formula:`SUM(C${a}:C${b})`,result:sinCosto.reduce((x,o)=>x+o.veces,0)},
+      cant:{formula:`SUM(D${a}:D${b})`,result:sinCosto.reduce((x,o)=>x+o.cant,0)},v:{formula:`SUM(E${a}:E${b})`,result:gan.tot.sinCosto}}); }
+    else wsc.addRow({nom:'Todos los repuestos vendidos en el período tienen costo ingresado.'});
+    xlEstiloTabla(wsc,5);
+    wsc.getColumn('v').numFmt=MONEDA;
+    if (sinCosto.length) wsc.getRow(wsc.rowCount).font={bold:true};
+    wsc.addRow([]);
+    nota(wsc,'Motos entregadas en el período ('+rango+'), de todos los trabajadores. Estos montos no tienen costo y por eso no se descuentan en la ganancia real.');
+    nota(wsc,'"Falta el costo en la Tienda": ingrésalo en la Tienda → 🔒 modo administrador → ✏️ en el producto → Costo.');
+    nota(wsc,'"No está en la Tienda": repuesto escrito a mano en el servicio. Si se usa seguido, conviene crearlo en la Tienda con su costo.');
+
+    // --- Hoja 6: gastos varios del período
+    const wgv=wb.addWorksheet('Gastos varios');
+    wgv.columns=[{header:'Fecha',key:'f',width:13},{header:'Mes',key:'mes',width:16},{header:'Descripción',key:'d',width:48},
+      {header:'Monto',key:'m',width:15},{header:'Registrado por',key:'por',width:22}];
+    const gastosOrd = gan.gastos.slice().sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+    gastosOrd.forEach(g=>{ const [y,m,d]=String(g.fecha).split('-').map(Number);
+      wgv.addRow({f:new Date(Date.UTC(y,m-1,d)),mes:mesLabel(String(g.fecha).slice(0,7)),d:g.descripcion||'',m:Number(g.monto)||0,por:g.creado_por||''}); });
+    if (gastosOrd.length){ const b=wgv.rowCount; wgv.addRow({d:'TOTAL',m:{formula:`SUM(D2:D${b})`,result:gan.tot.gastos}}); }
+    else wgv.addRow({d:finOk?'Sin gastos varios registrados en el período':'No se pudieron leer los gastos varios ('+(finGastosError||'sin acceso')+')'});
+    xlEstiloTabla(wgv,5);
+    wgv.getColumn('f').numFmt=DIA; wgv.getColumn('m').numFmt=MONEDA;
+    if (gastosOrd.length) wgv.getRow(wgv.rowCount).font={bold:true};
+    wgv.addRow([]);
+    nota(wgv,'Período: '+rango+'. Se registran en Estadísticas → 💰 Ganancia real → 🧾 Gastos varios.');
+
+    // --- Hoja 7: tiempos por servicio
     const ft = filasTiempo(filas);
     const hrs = seg => Math.round(seg/36)/100;
     const wt = wb.addWorksheet('Tiempos por servicio');
@@ -2572,7 +2733,7 @@ async function generarExcel(){
     ['tom','lis'].forEach(k=>wt.getColumn(k).numFmt=FECHA);
     ['ht','hp','hto'].forEach(k=>wt.getColumn(k).numFmt='0.00'); wt.getColumn('total').numFmt=MONEDA;
 
-    // --- Hoja 5: tiempos por semana y trabajador
+    // --- Hoja 8: tiempos por semana y trabajador
     const wsm = wb.addWorksheet('Tiempos por semana');
     wsm.columns=[{header:'Semana (lunes a domingo)',key:'sem',width:24},{header:'Trabajador',key:'t',width:24},{header:'Servicios',key:'n',width:11},
       {header:'Terminados',key:'term',width:12},{header:'Horas trabajadas',key:'ht',width:15},{header:'Horas en pausa',key:'hp',width:14},
@@ -2587,8 +2748,9 @@ async function generarExcel(){
     const buf=await wb.xlsx.writeBuffer();
     xlBlob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const quien=sel==='__todos'?'Todos':sel==='__sin'?'SinTomar':sel.replace(/[^A-Za-z0-9ÁÉÍÓÚáéíóúñÑ]+/g,'_');
-    xlNombre='Servicios_PremiumMotorbikes_'+quien+'_'+new Date().toISOString().slice(0,10)+'.xlsx';
-    msg.innerHTML='✅ Archivo listo: <b>'+filas.length+' servicio'+(filas.length===1?'':'s')+'</b>.';
+    const per=(desde||hasta)?((desde||'inicio')+'_a_'+(hasta||'hoy')):'historial';
+    xlNombre='PremiumMotorbikes_'+quien+'_'+per+'.xlsx';
+    msg.innerHTML='✅ Archivo listo: <b>'+filas.length+' servicio'+(filas.length===1?'':'s')+'</b> · Ganancia real del período: <b>'+money(gan.tot.ganancia)+'</b>.';
     $('#xlGuardarBtn').classList.remove('hidden');
     await entregarExcel();
   }catch(e){
@@ -2629,6 +2791,7 @@ async function cargarStats(forzar){
     if (!r.data || r.data.length < 1000) break;
   }
   await cargarNombresProductos();
+  await cargarFinanzas();
   statsDatos = todos; statsEn = Date.now();
   return todos;
 }
@@ -2661,9 +2824,19 @@ function rangoStats(){
     return [l, f.toISOString().slice(0,10)];
   }
   if (per==='mes') return [hoy.slice(0,8)+'01', hoy];
+  if (per==='mespasado') return mesPasado();
   if (per==='rango') return [$('#stDesde').value||null, $('#stHasta').value||null];
   return [null,null];
 }
+// [primer día, último día] del mes anterior (hora de Chile)
+function mesPasado(){
+  const [y,m] = xlDia(new Date().toISOString()).split('-').map(Number);
+  const py = m===1 ? y-1 : y, pm = m===1 ? 12 : m-1;
+  const ult = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+  const mm = String(pm).padStart(2,'0');
+  return [py+'-'+mm+'-01', py+'-'+mm+'-'+String(ult).padStart(2,'0')];
+}
+function mesActual(){ const hoy = xlDia(new Date().toISOString()); return [hoy.slice(0,8)+'01', hoy]; }
 // Mano de obra = servicios del plan y trabajos (por su descripción); repuestos e insumos = todo lo demás (productos de la tienda y piezas)
 const RX_MANO_OBRA = /mano de obra|servicio|cambio de|reparaci|mantenci|instalaci|revisi|lavado|vulcaniz|ajuste|diagn[oó]st|rectific|alineaci|balanceo|soldadura|armado|desarme|lubricaci|inspecci|regulaci|limpieza|calibraci|configuraci/i;
 function esManoObra(it){
@@ -2683,6 +2856,107 @@ function clasificarItems(s){
   });
   return r;
 }
+/* ===== GANANCIA REAL (solo admin) =====
+   Ganancia real = total cobrado de las motos ENTREGADAS (según su fecha de entrega)
+                 − costo de los repuestos/productos usados (costo ingresado en la Tienda)
+                 − gastos varios del taller (silicona, limpieza, guantes…).
+   El costo de un ítem se busca por el producto de la tienda (pid) o, en servicios antiguos, por su nombre. */
+let finProdIdx = null, finGastos = null, finGastosError = '';
+const claveNombre = t => String(t||'').normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
+async function cargarGastos(){
+  try{
+    const todos = [];
+    for (let ini=0; ; ini+=1000){
+      const { data, error } = await db.from('premium_gastos').select('id,fecha,descripcion,monto,creado_por,created_at')
+        .order('fecha',{ascending:false}).order('created_at',{ascending:false}).range(ini, ini+999);
+      if (error) throw error;
+      todos.push(...(data||[]));
+      if (!data || data.length < 1000) break;
+    }
+    finGastos = todos; finGastosError = '';
+  }catch(e){ finGastos = null; finGastosError = (e && e.message) || 'sin acceso'; }
+  return finGastos;
+}
+async function cargarFinanzas(){
+  const [prods] = await Promise.all([
+    db.from('premium_productos').select('id,nombre,marca').then(r=>r, ()=>({data:null})),
+    cargarCostosProductos(true),
+    cargarGastos()
+  ]);
+  const ids = new Set(), porNombre = new Map();
+  ((prods && prods.data) || []).forEach(p=>{
+    ids.add(p.id);
+    // el editor agrega "Nombre"; el cotizador agrega "Nombre (Marca)"
+    [p.nombre, p.marca ? p.nombre+' ('+p.marca+')' : null].forEach(n=>{
+      const k = claveNombre(n); if (k && !porNombre.has(k)) porNombre.set(k, p.id);
+    });
+  });
+  finProdIdx = { ids, porNombre };
+}
+function finanzasDisponibles(){ return !!(costosProd && finGastos); }
+// costo de un ítem: ok (producto con costo) · falta (producto de la tienda sin costo) · fuera (no está en la tienda)
+function costoItem(it){
+  const cant = Number(it.cantidad)||1;
+  let pid = null;
+  if (finProdIdx){
+    if (it.pid && finProdIdx.ids.has(it.pid)) pid = it.pid;
+    else pid = finProdIdx.porNombre.get(claveNombre(it.descripcion)) || null;
+  }
+  if (pid && costosProd && costosProd.has(pid)){ const u = costosProd.get(pid); return { pid, unit:u, total:u*cant, estado:'ok' }; }
+  return { pid, unit:null, total:0, estado: pid ? 'falta' : 'fuera' };
+}
+// costo de los repuestos de un servicio, y lo vendido en repuestos que todavía no tiene costo
+function finanzasServicio(s){
+  const r = { costo:0, ventaSinCosto:0, sinCosto:[] };
+  (Array.isArray(s.items)?s.items:[]).forEach(it=>{
+    const c = costoItem(it), v = itemNeto(it);
+    if (c.estado==='ok') r.costo += c.total;
+    else if (!esManoObra(it) && v>0){
+      r.ventaSinCosto += v;
+      r.sinCosto.push({ nombre:String(it.descripcion||'').trim()||'(sin nombre)', cant:Number(it.cantidad)||1, valor:v, estado:c.estado });
+    }
+  });
+  return r;
+}
+function mesLabel(ym){
+  const [y,m] = ym.split('-').map(Number);
+  const t = new Date(Date.UTC(y,m-1,1)).toLocaleDateString('es-CL',{timeZone:'UTC',month:'long',year:'numeric'}).replace(' de ',' ');
+  return t.charAt(0).toUpperCase()+t.slice(1);
+}
+// ganancia por mes del taller completo: motos entregadas en el período (por fecha de entrega) y gastos varios del período
+function resumenGanancia(servs, desde, hasta){
+  const meses = {};
+  const mes = k => meses[k] || (meses[k] = { mes:k, n:0, cobrado:0, mo:0, ins:0, costo:0, sinCosto:0, gastos:0, nGastos:0 });
+  const entregados = [];
+  (servs||[]).forEach(s=>{
+    if (s.estado!=='entregado' || !s.fecha_entregado) return;
+    const dia = xlDia(s.fecha_entregado);
+    if ((desde && dia<desde) || (hasta && dia>hasta)) return;
+    const cls = clasificarItems(s), fin = finanzasServicio(s), o = mes(dia.slice(0,7));
+    o.n++; o.cobrado += Number(s.total)||0; o.mo += cls.mo; o.ins += cls.ins; o.costo += fin.costo; o.sinCosto += fin.ventaSinCosto;
+    entregados.push({ s, dia, cls, fin });
+  });
+  const gastos = (finGastos||[]).filter(g=>g.fecha && (!desde || g.fecha>=desde) && (!hasta || g.fecha<=hasta));
+  gastos.forEach(g=>{ const o = mes(String(g.fecha).slice(0,7)); o.gastos += Number(g.monto)||0; o.nGastos++; });
+  const cerrar = o=>{ o.desc = (o.mo+o.ins) - o.cobrado; o.ganancia = o.cobrado - o.costo - o.gastos;
+                     o.margen = o.cobrado ? o.ganancia/o.cobrado : 0; return o; };
+  const filas = Object.keys(meses).sort().map(k=>cerrar(meses[k]));
+  const tot = cerrar(filas.reduce((a,o)=>{ ['n','cobrado','mo','ins','costo','sinCosto','gastos','nGastos'].forEach(k=>a[k]+=o[k]); return a; },
+                     { mes:'TOTAL', n:0, cobrado:0, mo:0, ins:0, costo:0, sinCosto:0, gastos:0, nGastos:0 }));
+  return { filas, tot, entregados, gastos };
+}
+// repuestos vendidos sin costo, agrupados (para saber qué costos faltan por ingresar)
+function repuestosSinCosto(entregados){
+  const m = {};
+  entregados.forEach(e=>e.fin.sinCosto.forEach(i=>{
+    const k = claveNombre(i.nombre)+'|'+i.estado;
+    const o = m[k] || (m[k] = { nombre:i.nombre, estado:i.estado, veces:0, cant:0, valor:0 });
+    o.veces++; o.cant += i.cant; o.valor += i.valor;
+  }));
+  return Object.values(m).sort((a,b)=>b.valor-a.valor);
+}
+const ESTADO_COSTO = { ok:'Con costo', falta:'Falta el costo en la Tienda', fuera:'No está en la Tienda (escrito a mano)' };
+
 // una fila por servicio con su responsable, sus tiempos, su desglose de valor y la semana en que se trabajó
 function filasTiempo(servs){
   return servs.map(s=>{
@@ -2728,7 +3002,11 @@ function pintarStats(){
   if (hasta) filas = filas.filter(f=>f.dia<=hasta);
   $('#stRango').classList.toggle('hidden', $('#stPer').value!=='rango');
   const cuerpo = $('#stCuerpo');
-  if (!filas.length){ cuerpo.innerHTML = '<p class="modalsub" style="text-align:center;padding:18px 0">No hay servicios en ese período.</p>'; return; }
+  const ganHtml = htmlGanancia(desde, hasta);
+  if (!filas.length){
+    cuerpo.innerHTML = ganHtml + '<h4 class="sttit">🔧 Trabajo del período</h4><p class="modalsub" style="text-align:center;padding:18px 0">No hay servicios trabajados en ese período.</p>';
+    enlazarGanancia(hasta); return;
+  }
 
   const { porT, porS } = agregarStats(filas);
   const tot = Object.values(porT).reduce((a,o)=>{ for (const k in o) a[k]=(a[k]||0)+o[k]; return a; }, {});
@@ -2780,7 +3058,44 @@ function pintarStats(){
       }).join('')+'</tbody></table></div>'
     + (orden.length>MAX ? `<p class="modalsub">Se muestran los ${MAX} más recientes de ${orden.length}. Para verlos todos usa el Excel.</p>` : '');
 
-  cuerpo.innerHTML = tarjetas + tablaTrab + tablaSem + tablaIns + tablaDet;
+  cuerpo.innerHTML = ganHtml + '<h4 class="sttit">🔧 Trabajo del período</h4>' + tarjetas + tablaTrab + tablaSem + tablaIns + tablaDet;
+  enlazarGanancia(hasta);
+}
+function htmlGanancia(desde, hasta){
+  const g = resumenGanancia(statsDatos, desde, hasta), t = g.tot;
+  const card = (v,l,cls)=>`<div class="stcard${cls?' '+cls:''}"><b>${v}</b><span>${l}</span></div>`;
+  let h = `<div class="stgan">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h4 class="sttit" style="margin:0">💰 Ganancia real del taller</h4>
+      <button class="btn-ghost" id="stGastosBtn" style="padding:9px 14px">🧾 Gastos varios</button>
+    </div>
+    <p class="modalsub" style="margin:4px 0 10px">Motos entregadas en el período según su <b>fecha de entrega</b>, de todos los trabajadores.
+      Ganancia real = total cobrado − costo de repuestos − gastos varios.</p>
+    <div class="stgrid">
+      ${card(t.n,'Motos entregadas')}
+      ${card(money(t.cobrado),'Total cobrado')}
+      ${card(money(t.costo),'Costo repuestos')}
+      ${card(money(t.gastos),'Gastos varios')}
+      ${card(money(t.ganancia),'Ganancia real','gan'+(t.ganancia<0?' neg':''))}
+      ${card(t.cobrado?Math.round(t.margen*100)+'%':'—','Margen')}
+    </div>`;
+  if (g.filas.length > 1){
+    const fila = (o,cls)=>`<tr${cls?' class="'+cls+'"':''}><td>${o.mes==='TOTAL'?'TOTAL':esc(mesLabel(o.mes))}</td><td class="num">${o.n}</td><td class="num">${money(o.cobrado)}</td><td class="num">${money(o.mo)}</td><td class="num">${money(o.ins)}</td><td class="num">${money(o.costo)}</td><td class="num">${money(o.gastos)}</td><td class="num"><b>${money(o.ganancia)}</b></td><td class="num">${o.cobrado?Math.round(o.margen*100)+'%':'—'}</td></tr>`;
+    h += '<div class="sttbl-wrap" style="margin-top:10px"><table class="sttbl"><thead><tr><th>Mes</th><th class="num">Motos</th><th class="num">Cobrado</th><th class="num">Mano de obra</th><th class="num">Repuestos (venta)</th><th class="num">Costo repuestos</th><th class="num">Gastos varios</th><th class="num">Ganancia real</th><th class="num">Margen</th></tr></thead><tbody>'
+      + g.filas.slice().reverse().map(o=>fila(o)).join('') + fila(t,'sttot') + '</tbody></table></div>';
+  }
+  if (!finanzasDisponibles()){
+    h += `<p class="stwarn">⚠️ Los costos y los gastos varios todavía no están activos en la base de datos, así que aquí no se descuentan (${esc(costosProdError||finGastosError||'sin acceso')}).</p>`;
+  } else if (t.sinCosto > 0){
+    const top = repuestosSinCosto(g.entregados).slice(0,4).map(o=>esc(o.nombre)+' ('+money(o.valor)+')').join(', ');
+    h += `<p class="stwarn">⚠️ Hay <b>${money(t.sinCosto)}</b> vendidos en repuestos que no tienen costo ingresado, así que la ganancia real puede ser menor.
+      Ingrésalo en la Tienda (🔒 modo administrador → ✏️ → Costo). Los que más pesan: ${top}. El Excel trae la lista completa en la hoja "Repuestos sin costo".</p>`;
+  }
+  return h + '</div>';
+}
+function enlazarGanancia(hasta){
+  const b = $('#stGastosBtn'); if (!b) return;
+  b.onclick = ()=>abrirGastos((hasta || xlDia(new Date().toISOString())).slice(0,7));
 }
 async function abrirStats(forzar){
   $('#statsModal').classList.add('open');
@@ -2796,13 +3111,78 @@ async function abrirStats(forzar){
     $('#stCuerpo').innerHTML = '<p class="modalsub" style="text-align:center;padding:18px 0">No se pudieron cargar las estadísticas: '+esc(e.message||e)+'</p>';
   }
 }
+/* ---- gastos varios del taller (solo admin) ---- */
+async function abrirGastos(mes){
+  const hoy = xlDia(new Date().toISOString());
+  $('#gMes').value = mes || hoy.slice(0,7);
+  $('#gDesc').value=''; $('#gMonto').value='';
+  fechaGastoPorDefecto();
+  $('#gastosModal').classList.add('open');
+  $('#gLista').innerHTML = '<p class="modalsub" style="text-align:center">Cargando…</p>';
+  await cargarGastos();
+  pintarGastos();
+}
+// dentro del mes elegido: hoy si es el mes actual, si no el último día de ese mes
+function fechaGastoPorDefecto(){
+  const hoy = xlDia(new Date().toISOString()), m = $('#gMes').value || hoy.slice(0,7);
+  if (hoy.slice(0,7)===m){ $('#gFecha').value = hoy; return; }
+  const [y,mm] = m.split('-').map(Number);
+  $('#gFecha').value = m+'-'+String(new Date(Date.UTC(y, mm, 0)).getUTCDate()).padStart(2,'0');
+}
+function pintarGastos(){
+  const L = $('#gLista'), m = $('#gMes').value;
+  if (!finGastos){
+    L.innerHTML = `<p class="stwarn">⚠️ Los gastos varios todavía no están activos en la base de datos (${esc(finGastosError||'sin acceso')}).</p>`;
+    $('#gTotal').textContent=''; $('#gAgregar').disabled = true; return;
+  }
+  $('#gAgregar').disabled = false;
+  const lista = finGastos.filter(g=>String(g.fecha).slice(0,7)===m);
+  const total = lista.reduce((a,g)=>a+(Number(g.monto)||0),0);
+  $('#gTotal').textContent = lista.length ? 'Total: '+money(total) : '';
+  if (!lista.length){ L.innerHTML = '<p class="modalsub" style="text-align:center;padding:10px 0">No hay gastos registrados en '+esc(mesLabel(m))+'.</p>'; return; }
+  L.innerHTML = '<div class="sttbl-wrap"><table class="sttbl"><thead><tr><th>Fecha</th><th>Descripción</th><th class="num">Monto</th><th></th></tr></thead><tbody>'
+    + lista.map(g=>`<tr><td>${esc(String(g.fecha).slice(8,10)+'-'+String(g.fecha).slice(5,7))}</td>
+        <td style="white-space:normal">${esc(g.descripcion)}${g.creado_por?`<div style="font-size:11px;color:var(--gris5)">${esc(g.creado_por)}</div>`:''}</td>
+        <td class="num">${money(g.monto)}</td>
+        <td class="num"><button class="delx" data-gdel="${esc(g.id)}" title="Eliminar gasto">×</button></td></tr>`).join('')
+    + `<tr class="sttot"><td colspan="2">Total ${esc(mesLabel(m))}</td><td class="num">${money(total)}</td><td></td></tr></tbody></table></div>`;
+  L.querySelectorAll('[data-gdel]').forEach(b=>b.onclick=async()=>{
+    const g = finGastos.find(x=>x.id===b.dataset.gdel); if (!g) return;
+    if (!confirm('¿Eliminar el gasto "'+g.descripcion+'" de '+money(g.monto)+'?')) return;
+    b.disabled = true;
+    const { error } = await db.from('premium_gastos').delete().eq('id', g.id);
+    if (error){ b.disabled=false; toast('No se pudo eliminar: '+error.message,'bad'); return; }
+    toast('Gasto eliminado','ok');
+    await cargarGastos(); pintarGastos(); refrescarStatsSiAbierto();
+  });
+}
+function refrescarStatsSiAbierto(){ if ($('#statsModal').classList.contains('open')) pintarStats(); }
+$('#gMes').addEventListener('change', ()=>{ fechaGastoPorDefecto(); pintarGastos(); });
+$('#gAgregar').onclick = async ()=>{
+  const fecha = $('#gFecha').value, desc = $('#gDesc').value.trim(), monto = Math.round(Number($('#gMonto').value)||0);
+  if (!fecha){ toast('Elige la fecha del gasto','bad'); return; }
+  if (!desc){ toast('Escribe qué se compró','bad'); $('#gDesc').focus(); return; }
+  if (!(monto>0)){ toast('Escribe el monto','bad'); $('#gMonto').focus(); return; }
+  const btn = $('#gAgregar'); btn.disabled = true; btn.textContent = 'Guardando…';
+  const { error } = await db.from('premium_gastos').insert({ fecha, descripcion:desc.slice(0,200), monto, creado_por:trabajadorNombre||null });
+  btn.disabled = false; btn.textContent = '➕ Agregar gasto';
+  if (error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  toast('Gasto agregado','ok');
+  $('#gDesc').value=''; $('#gMonto').value='';
+  if (fecha.slice(0,7)!==$('#gMes').value) $('#gMes').value = fecha.slice(0,7);
+  await cargarGastos(); pintarGastos(); refrescarStatsSiAbierto();
+  $('#gDesc').focus();
+};
+$('#gMonto').addEventListener('keydown', e=>{ if (e.key==='Enter') $('#gAgregar').click(); });
+$('#gCerrar').onclick = ()=>$('#gastosModal').classList.remove('open');
+$('#gastosModal').onclick = e=>{ if (e.target.id==='gastosModal') $('#gastosModal').classList.remove('open'); };
 $('#statsBtn').onclick = ()=>abrirStats(false);
 $('#stTrab').addEventListener('change', pintarStats);
 $('#stPer').addEventListener('change', pintarStats);
 $('#stDesde').addEventListener('change', pintarStats);
 $('#stHasta').addEventListener('change', pintarStats);
 $('#stActualizar').onclick = ()=>abrirStats(true);
-$('#stExcel').onclick = ()=>{ const [d,h]=rangoStats(); $('#statsModal').classList.remove('open'); abrirExcel({ trab:$('#stTrab').value, desde:d, hasta:h }); };
+$('#stExcel').onclick = ()=>{ const [d,h]=rangoStats(); $('#statsModal').classList.remove('open'); abrirExcel({ trab:$('#stTrab').value, desde:d, hasta:h, tipo:'entrega' }); };
 $('#stCerrar').onclick = ()=>$('#statsModal').classList.remove('open');
 $('#statsModal').onclick = e=>{ if (e.target.id==='statsModal') $('#statsModal').classList.remove('open'); };
 $('#xlGo').onclick = generarExcel;
@@ -3296,7 +3676,7 @@ function renderIpLista(){
     </div></div>`).join('');
   L.querySelectorAll('.ipadd').forEach(b=>b.onclick=async()=>{
     const p=productos.find(x=>x.id===b.dataset.id); if(!p||!current) return;
-    current.items.push({descripcion:p.nombre, cantidad:1, precio:precioFinal(p), origen:'tienda', creado_por:trabajadorNombre});
+    current.items.push({descripcion:p.nombre, cantidad:1, precio:precioFinal(p), origen:'tienda', pid:p.id, creado_por:trabajadorNombre});
     renderItems();
     toast('Agregado: '+p.nombre,'ok');
     if (p.stock!==null && p.stock!==undefined){
@@ -4371,6 +4751,7 @@ function renderProductos(){
         ${p.descripcion?`<div class="pdesc">${esc(p.descripcion)}</div>`:''}
         <div class="pprecio">${precioHTML(p)}</div>
         ${(tiendaAdmin && p.stock!==null && p.stock!==undefined)?`<div class="pstock ${p.stock<=0?'agotado':''}">📦 Stock: ${p.stock}</div>`:''}
+        ${(tiendaAdmin && costosProd)?(costosProd.has(p.id)?`<div class="pstock">💲 Costo: ${money(costosProd.get(p.id))}</div>`:`<div class="pstock sincosto">💲 Sin costo</div>`):''}
         <button class="padd ${enCarro?'in':''}" data-add="${p.id}">${enCarro?('En el pedido · '+enCarro):'Agregar al pedido'}</button>
       </div></div>`;
   }).join('');
@@ -4476,6 +4857,7 @@ function setAdmin(v){
   $('#tNuevoBtn').classList.toggle('hidden', !v);
   $('#tCatsBtn').classList.toggle('hidden', !v);
   renderProductos();
+  if (v) cargarCostosProductos(true).then(()=>{ if (tiendaAdmin) renderProductos(); });
 }
 $('#adminBtn').onclick=async()=>{
   if (tiendaAdmin){ if(confirm('¿Salir del modo administrador?')) setAdmin(false); return; }
@@ -4506,6 +4888,56 @@ $('#tPassOk').onclick=async()=>{
   setAdmin(true); toast('Modo administrador activado','ok');
 };
 
+/* ---- costos de los productos (solo admin) ----
+   El costo vive en premium_productos_costo, una tabla aparte que solo pueden leer los administradores
+   (premium_productos es pública: si el costo estuviera ahí, cualquier visitante lo podría ver). */
+let costosProd = null, costosProdEn = 0, costosProdError = '';
+async function cargarCostosProductos(forzar){
+  if (!forzar && costosProd && Date.now()-costosProdEn < 60*1000) return costosProd;
+  try{
+    const { data, error } = await db.from('premium_productos_costo').select('producto_id,costo');
+    if (error) throw error;
+    costosProd = new Map((data||[]).map(r=>[r.producto_id, Number(r.costo)||0]));
+    costosProdEn = Date.now(); costosProdError = '';
+  }catch(e){ costosProd = null; costosProdError = (e && e.message) || 'sin acceso'; }
+  return costosProd;
+}
+// devuelve el texto del error, o '' si quedó guardado
+async function guardarCostoProducto(id, valor){
+  const txt = String(valor==null?'':valor).trim();
+  if (!costosProd) return txt==='' ? '' : 'la tabla de costos no está disponible ('+(costosProdError||'sin acceso')+')';
+  if (!id) return 'el producto no tiene id';
+  const tenia = costosProd.has(id);
+  if (txt===''){
+    if (!tenia) return '';
+    const { error } = await db.from('premium_productos_costo').delete().eq('producto_id', id);
+    if (error) return error.message;
+    costosProd.delete(id); return '';
+  }
+  const costo = Math.max(0, Math.round(Number(txt)||0));
+  if (tenia && costosProd.get(id)===costo) return '';
+  const { error } = await db.from('premium_productos_costo')
+    .upsert({ producto_id:id, costo, updated_at:new Date().toISOString(), updated_by:trabajadorNombre||'admin' }, { onConflict:'producto_id' });
+  if (error) return error.message;
+  costosProd.set(id, costo); return '';
+}
+function pintarMargen(){
+  const out = $('#pMargen'); if (!out) return;
+  if (!costosProd && $('#pCosto').disabled){
+    out.textContent = costosProdError ? 'El costo todavía no está disponible en la base de datos.' : 'Cargando costo…';
+    return;
+  }
+  const precio = parseInt($('#pPrecio').value)||0, d = Math.max(0,Math.min(100,parseInt($('#pDescuento').value)||0));
+  const venta = d>0 ? Math.round(precio*(1-d/100)) : precio;
+  const txt = $('#pCosto').value.trim();
+  if (txt===''){ out.textContent = 'Sin costo: este producto no se descontará en la ganancia real.'; out.style.color=''; return; }
+  const costo = Math.max(0, Math.round(Number(txt)||0)), gan = venta - costo;
+  out.style.color = gan<0 ? 'var(--peligro)' : '';
+  out.textContent = gan<0 ? '⚠️ El costo es mayor que el precio de venta ('+money(venta)+').'
+    : 'Ganancia por unidad: '+money(gan)+(venta>0?' ('+Math.round(gan*100/venta)+'% del precio de venta)':'');
+}
+['pCosto','pPrecio','pDescuento'].forEach(id=>$('#'+id).addEventListener('input', pintarMargen));
+
 /* ---- editor de producto ---- */
 $('#tNuevoBtn').onclick=()=>abrirProducto(null);
 function abrirProducto(p){
@@ -4517,6 +4949,14 @@ function abrirProducto(p){
   $('#pDescuento').value=Number(prodEdit.descuento)||0;
   $('#pTipo').value=prodEdit.tipo||'';
   $('#pStock').value=(prodEdit.stock===null||prodEdit.stock===undefined)?'':prodEdit.stock;
+  $('#pCosto').value=''; $('#pCosto').disabled=true; pintarMargen();
+  const editando = prodEdit;
+  cargarCostosProductos().then(()=>{
+    if (!$('#tProdModal').classList.contains('open') || prodEdit!==editando) return;
+    $('#pCosto').disabled = !costosProd;
+    $('#pCosto').value = (costosProd && prodEdit.id && costosProd.has(prodEdit.id)) ? costosProd.get(prodEdit.id) : '';
+    pintarMargen();
+  });
   $('#tiposLista').innerHTML = [...new Set(productos.map(x=>x.tipo).filter(Boolean))].sort()
     .map(t=>`<option value="${esc(t)}">`).join('');
   pintarImagen();
@@ -4562,7 +5002,9 @@ $('#pGuardar').onclick=async()=>{
   btn.disabled=false; btn.textContent='Guardar';
   if(res.error){ toast('Error: '+res.error.message,'bad'); return; }
   $('#tProdModal').classList.remove('open');
-  toast('Producto guardado','ok');
+  const errCosto = await guardarCostoProducto(res.data && res.data.id, $('#pCosto').value);
+  if (errCosto) toast('Producto guardado, pero el costo no se guardó: '+errCosto,'bad');
+  else toast('Producto guardado','ok');
   catActual=payload.categoria;
   $$('#tCats .tcat').forEach(x=>x.classList.toggle('on', x.dataset.c===catActual));
   await cargarProductos();
@@ -4884,14 +5326,14 @@ function totalCot(){
 function cotizacionSnapshot(marca, modelo){
   const items=[];
   if (cot.tipoServ==='servicio' && cot.servicio){
-    items.push({descripcion:cot.servicio.nombre, cantidad:1, precio:Number(cot.servicio.precio)||0, origen:'servicio'});
+    items.push({descripcion:cot.servicio.nombre, cantidad:1, precio:Number(cot.servicio.precio)||0, origen:'servicio', pid:cot.servicio.id||undefined});
   } else if (cot.plan){
     const pr=(CONFIG.precios[cot.categoria]||{})[cot.plan]||0;
     items.push({tipo:'plan', descripcion:((PLAN_META[cot.plan]||{}).nombre||'Plan')+' · '+(CAT_LABEL[cot.categoria]||''), cantidad:1, precio:pr, origen:'plan'});
   }
   for (const [id,n] of Object.entries(cot.insumos||{})){
     const p=productos.find(x=>x.id===id); if(!p||!(n>0)) continue;
-    items.push({descripcion:p.nombre+(p.marca?' ('+p.marca+')':''), cantidad:n, precio:precioFinal(p), origen:'tienda'});
+    items.push({descripcion:p.nombre+(p.marca?' ('+p.marca+')':''), cantidad:n, precio:precioFinal(p), origen:'tienda', pid:p.id});
   }
   (cot.extras||[]).forEach(e=>{ if(e && (e.desc||e.monto)) items.push({descripcion:e.desc||'Trabajo extra', cantidad:1, precio:Number(e.monto)||0, origen:'manual'}); });
   return { version:1, categoria:cot.categoria, plan_key:cot.tipoServ==='mantencion'?cot.plan:null, cc:cot.cc||null,
