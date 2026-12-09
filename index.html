@@ -231,7 +231,10 @@
   .preciotbl th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--gris5);text-align:left;padding:6px 6px}
   .preciotbl th:not(:first-child){text-align:center}
   .preciotbl td{padding:6px 6px;border-bottom:1px solid var(--gris2);font-weight:600;font-size:14px}
-  .preciotbl td input{text-align:right}
+  .preciotbl td input{text-align:right;min-width:88px;padding:10px 10px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+  .preciotbl td input::-webkit-inner-spin-button,.preciotbl td input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  .preciotbl td:first-child{white-space:nowrap;padding-right:12px}
+  #preciosModal .modalbox{max-width:760px}
   @media(max-width:640px){
     .preciotbl,.preciotbl tbody{display:block;width:100%}
     .preciotbl thead{display:none}
@@ -239,7 +242,8 @@
     .preciotbl td{display:block;padding:0;border:0;font-size:14px}
     .preciotbl td:first-child{grid-column:1 / -1;font-family:Oswald;font-size:17px;color:var(--tinta)}
     .preciotbl td[data-l]::before{content:attr(data-l);display:block;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--gris5);margin-bottom:3px;font-weight:700}
-    .preciotbl td input{font-size:16px;padding:10px 12px}
+    .preciotbl td input{font-size:16px;padding:10px 12px;min-width:0}
+    .preciotbl td:first-child{padding-right:0}
   }
   .modalact{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
   .toolbar h2{font-size:20px;margin-right:auto}
